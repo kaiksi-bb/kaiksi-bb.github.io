@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Embedded browser compatibility check</title>
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 2rem; color: #10243e; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; background: #eef3f8; }
+</style>
+<h1>Embedded browser compatibility check</h1>
+<pre id="status">page-loaded
+</pre>
+<script>
+  const status = document.querySelector('#status');
+  const write = (line) => status.textContent += `${line}\n`;
+
+  addEventListener('message', async (event) => {
+    const data = event.data || {};
+    write(`message-origin=${event.origin}`);
+    write(`event-type=${String(data.eventType || '')}`);
+    if (typeof data.access_token === 'string' && data.access_token.length) {
+      const bytes = new TextEncoder().encode(data.access_token);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const hash = [...new Uint8Array(digest)]
+        .map((byte) => byte.toString(16).padStart(2, '0'))
+        .join('');
+      write(`access-token-received=true`);
+      write(`access-token-length=${data.access_token.length}`);
+      write(`access-token-sha256=${hash}`);
+    } else {
+      write('access-token-received=false');
+    }
+  });
+
+  try {
+    write(`bridge-present=${typeof Android !== 'undefined'}`);
+    if (typeof Android !== 'undefined') {
+      write(`bridge-app-info=${Android.appInfo()}`);
+      Android.bookingFlowInitialized();
+      write('booking-flow-initialized-called=true');
+    }
+  } catch (error) {
+    write(`bridge-error=${error.name}`);
+  }
+</script>
